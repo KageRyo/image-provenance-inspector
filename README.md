@@ -4,13 +4,13 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-Image Provenance Inspector is an open-source tool for inspecting image metadata, C2PA Content Credentials, and editing provenance. It turns the evidence available inside an image into a small, human-readable report without collapsing uncertain origin and editing signals into one overconfident label.
+Image Provenance Inspector is an open-source tool for inspecting image metadata, C2PA Content Credentials, and editing provenance. It turns the evidence stored in an image into a small, human-readable report that describes origin and editing signals separately.
 
 It is designed to answer:
 
 > What AI-related or editing information did this image actually retain?
 
-It is not an AI detector and it does not try to defeat platform labels. A missing manifest or metadata field is not proof that an image is original.
+If a manifest or metadata field is missing, that part of the image's provenance is unknown.
 
 ## What it checks
 
