@@ -252,20 +252,17 @@ Report vulnerabilities privately, not in a public issue. See the [security polic
 
 ## Responsible use
 
-> ⚠️ **Responsible use**
->
-> Use this project only with images and metadata that you are authorized to
-> inspect. Do not use it to facilitate unlawful activity, privacy violations,
-> fraud, copyright infringement, or attempts to evade platform safeguards.
->
-> If an image is AI-generated or AI-edited, follow the applicable laws, license
-> terms, disclosure requirements, and content policies of the platform where it
-> is published. Do not remove, falsify, or bypass C2PA credentials, labels,
-> watermarks, or other provenance signals.
->
-> This project provides technical evidence, not a legal determination. You are
-> responsible for obtaining the rights and permissions needed for image use
-> and for complying with applicable laws and platform policies.
+Only inspect images and metadata you're allowed to use. Don't use this tool to
+break the law, invade someone's privacy, commit fraud, infringe copyright, or
+get around a platform's safety checks.
+
+If an image was made or edited with AI, follow the law, the license, and the
+platform's rules on content and AI labels. Don't remove, fake, or bypass C2PA
+credentials, labels, watermarks, or other provenance signals.
+
+The results are technical clues and can't settle a legal question. It's up to
+you to get permission to use an image and to follow the law and the platform's
+rules.
 
 ## License
 
