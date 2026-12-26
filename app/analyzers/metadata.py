@@ -12,7 +12,7 @@ import json
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from io import BytesIO
 from typing import Any
@@ -106,8 +106,10 @@ def _from_exiftool(data: bytes) -> ExtractedMetadata | None:
     if executable is None:
         return None
     try:
+        # -G adds the group to each tag name, which is what separates XMP and IPTC from EXIF.
+        # -a keeps XMP and IPTC tags that share a name with an EXIF tag.
         completed = subprocess.run(
-            [executable, "-j", "-"],
+            [executable, "-j", "-G", "-a", "-"],
             input=data,
             capture_output=True,
             check=True,
@@ -120,17 +122,17 @@ def _from_exiftool(data: bytes) -> ExtractedMetadata | None:
     except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
         return None
 
-    exif = any(key.startswith("EXIF:") for key in values) or any(
-        key in values for key in ("Make", "Model", "DateTimeOriginal", "Software")
-    )
-    xmp = any(key.startswith("XMP:") for key in values)
-    iptc = any(key.startswith("IPTC:") for key in values)
+    groups = {key.partition(":")[0] for key in values if ":" in key}
+    # Also look tags up without their group, so a value stored outside EXIF is still found.
+    # EXIF goes last because it takes priority.
+    ordered = sorted(values, key=lambda key: key.startswith("EXIF:"))
+    values |= {key.rpartition(":")[2]: values[key] for key in ordered}
     software = _first_value(values, _SOFTWARE_KEYS)
     capture_value = _first_value(values, _CAPTURE_KEYS)
     return ExtractedMetadata(
-        exif=exif,
-        xmp=xmp,
-        iptc=iptc,
+        exif="EXIF" in groups,
+        xmp="XMP" in groups,
+        iptc="IPTC" in groups,
         software=software,
         camera=_camera_from_values(values),
         captured_at=_parse_datetime(capture_value),
@@ -171,4 +173,9 @@ def _from_pillow(data: bytes) -> ExtractedMetadata:
 def extract_metadata(data: bytes) -> ExtractedMetadata:
     """Extract the stable metadata summary from image bytes."""
 
-    return _from_exiftool(data) or _from_pillow(data)
+    fallback = _from_pillow(data)
+    extracted = _from_exiftool(data)
+    if extracted is None:
+        return fallback
+    # ExifTool lists no tags for an XMP block it cannot parse, but the block is still in the file.
+    return replace(extracted, xmp=extracted.xmp or fallback.xmp)
