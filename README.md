@@ -246,6 +246,10 @@ This project inspects, validates, explains, and compares evidence. It deliberate
 
 Uploaded content may contain sensitive metadata such as GPS coordinates. Run the service locally or review and sanitize metadata before sending images to a hosted deployment. The v0.2 sanitizer removes selected privacy EXIF fields while preserving provenance-bearing blocks.
 
+## Security
+
+Report vulnerabilities privately, not in a public issue. See the [security policy](SECURITY.md), which also covers safe deployment.
+
 ## Responsible use
 
 > ⚠️ **Responsible use**
