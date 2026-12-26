@@ -237,7 +237,7 @@ ui/                  Streamlit interface
 
 ## Scope and limitations
 
-This project inspects, validates, explains, and compares evidence. It deliberately does not:
+This project inspects, validates, explains, and compares evidence. It does not:
 
 - remove C2PA credentials or invisible watermarks;
 - bypass Facebook, Instagram, or other platform detection;
