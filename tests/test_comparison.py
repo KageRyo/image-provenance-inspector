@@ -160,3 +160,18 @@ def test_compare_rejects_invalid_image(jpeg_bytes: bytes) -> None:
         compare_images(b"not an image", jpeg_bytes)
 
     assert error.value.code == "invalid_image"
+
+
+@pytest.mark.parametrize("height", [7, 256, 262, 263, 700])
+def test_strip_ssim_matches_the_whole_image(height: int) -> None:
+    np = pytest.importorskip("numpy")
+    metrics = pytest.importorskip("skimage.metrics")
+    random = np.random.default_rng(height)
+    first = random.integers(0, 256, (height, 90), dtype=np.uint8)
+    # Make the lower part differ more, so a wrongly weighted strip changes the average.
+    noise = random.integers(0, 60, first.shape) * np.linspace(0, 1, height)[:, None]
+    second = np.clip(first + noise, 0, 255).astype(np.uint8)
+
+    expected = metrics.structural_similarity(first, second, data_range=255)
+
+    assert comparison_module._ssim(first, second) == pytest.approx(expected, abs=1e-9)
