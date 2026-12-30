@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from typing import Annotated
 
+import anyio
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -26,6 +27,10 @@ from .models.result import (
 )
 
 MAX_UPLOAD_BYTES = int(os.getenv("IPI_MAX_UPLOAD_BYTES", str(20 * 1024 * 1024)))
+
+# Large photos need hundreds of megabytes, so image requests wait for each other. They
+# wait before reading the upload, so that a queue does not hold its images in memory.
+_IMAGE_WORK = anyio.CapacityLimiter(1)
 
 app = FastAPI(
     title="Image Provenance Inspector",
@@ -108,8 +113,9 @@ async def health() -> HealthResponse:
 async def analyze(
     image: Annotated[UploadFile, File(description="Image to inspect")],
 ) -> AnalysisResult:
-    data = await _read_upload(image)
-    return service.analyze(data)
+    async with _IMAGE_WORK:
+        data = await _read_upload(image)
+        return await anyio.to_thread.run_sync(service.analyze, data)
 
 
 @app.post(
@@ -127,10 +133,15 @@ async def compare(
     original: Annotated[UploadFile, File(description="Original image")],
     edited: Annotated[UploadFile, File(description="Edited image")],
 ) -> CompareResult:
-    original_data = await _read_upload(original)
-    edited_data = await _read_upload(edited)
-    original_info, _ = inspect_image(original_data)
-    edited_info, _ = inspect_image(edited_data)
+    async with _IMAGE_WORK:
+        original_data = await _read_upload(original)
+        edited_data = await _read_upload(edited)
+        return await anyio.to_thread.run_sync(_compare, original_data, edited_data)
+
+
+def _compare(original_data: bytes, edited_data: bytes) -> CompareResult:
+    original_info = inspect_image(original_data)[0]
+    edited_info = inspect_image(edited_data)[0]
     metrics, difference = compare_images(original_data, edited_data)
     return CompareResult(
         original=original_info,
@@ -158,7 +169,12 @@ async def sanitize(
         Form(description="Privacy groups to remove; omit to remove all supported groups"),
     ] = None,
 ) -> SanitizeResult:
-    data = await _read_upload(image)
+    async with _IMAGE_WORK:
+        data = await _read_upload(image)
+        return await anyio.to_thread.run_sync(_sanitize, data, remove)
+
+
+def _sanitize(data: bytes, remove: list[SanitizationGroup] | None) -> SanitizeResult:
     output_data, report = sanitize_image(data, remove)
     original_info, output_info, encoded = build_sanitize_payload(data, output_data)
     return SanitizeResult(

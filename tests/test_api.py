@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+import pytest
 from fastapi.testclient import TestClient
 
+import app.main as main
 from app.main import app
 from app.models.result import AnalysisResult, CompareResult, ErrorResponse, SanitizeResult
 
@@ -88,3 +93,26 @@ def test_sanitize_accepts_selected_privacy_groups(jpeg_bytes: bytes) -> None:
     assert response.status_code == 200
     result = SanitizeResult.model_validate(response.json())
     assert result.report.sanitized is False
+
+
+def test_health_answers_while_an_image_is_processed(
+    monkeypatch: pytest.MonkeyPatch, jpeg_bytes: bytes
+) -> None:
+    started, release = Event(), Event()
+    analyze = main.service.analyze
+
+    def slow_analyze(data: bytes) -> AnalysisResult:
+        started.set()
+        release.wait(10)
+        return analyze(data)
+
+    monkeypatch.setattr(main.service, "analyze", slow_analyze)
+    with TestClient(app) as shared, ThreadPoolExecutor(2) as pool:
+        analysis = pool.submit(shared.post, "/api/v1/analyze", files={"image": jpeg_bytes})
+        assert started.wait(5)
+        try:
+            health = pool.submit(shared.get, "/health").result(timeout=5)
+        finally:
+            release.set()
+        assert health.status_code == 200
+        assert analysis.result(timeout=10).status_code == 200

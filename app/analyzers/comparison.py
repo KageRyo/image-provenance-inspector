@@ -22,6 +22,10 @@ except ImportError:  # pragma: no cover - exercised by the lightweight install
 from ..models.result import CompareMetrics, DifferenceImage
 from .image import open_image
 
+# scikit-image's default window. A strip needs this many rows at least.
+_SSIM_WINDOW = 7
+_SSIM_STRIP_ROWS = 256
+
 
 def _rgb_array(image: Image.Image):
     if np is None:
@@ -42,6 +46,22 @@ def _png_base64(mask: Image.Image | object) -> str:
 
 def _resize_for_compare(image: Image.Image, size: tuple[int, int]) -> Image.Image:
     return image.resize(size, Image.Resampling.LANCZOS) if image.size != size else image
+
+
+def _ssim(first, second) -> float:
+    """Average SSIM over horizontal strips to keep memory use low on large photos.
+
+    Neighbouring strips share the rows that a window needs, so every window counts
+    once and the average equals the one for the whole image.
+    """
+
+    windows = first.shape[0] - _SSIM_WINDOW + 1
+    total = 0.0
+    for start in range(0, windows, _SSIM_STRIP_ROWS):
+        count = min(_SSIM_STRIP_ROWS, windows - start)
+        rows = slice(start, start + count + _SSIM_WINDOW - 1)
+        total += count * float(structural_similarity(first[rows], second[rows], data_range=255))
+    return total / windows
 
 
 def _fallback_grayscale(image: Image.Image) -> list[float]:
@@ -127,13 +147,13 @@ def compare_images(
         edited_rgb = _rgb_array(edited_for_compare_image)
         original_gray = cv2.cvtColor(original_rgb, cv2.COLOR_RGB2GRAY)
         edited_gray = cv2.cvtColor(edited_rgb, cv2.COLOR_RGB2GRAY)
-        if min(original_gray.shape) < 7:
+        if min(original_gray.shape) < _SSIM_WINDOW:
             ssim = _fallback_ssim(original_gray.ravel().tolist(), edited_gray.ravel().tolist())
         else:
-            ssim = float(structural_similarity(original_gray, edited_gray, data_range=255))
+            ssim = _ssim(original_gray, edited_gray)
         pixel_difference = cv2.absdiff(original_rgb, edited_rgb)
         channel_difference = np.max(pixel_difference, axis=2)
-        mask = np.where(channel_difference > 16, 255, 0).astype(np.uint8)
+        mask = (channel_difference > 16).astype(np.uint8) * np.uint8(255)
         changed_area_ratio = float(np.count_nonzero(mask) / mask.size)
     else:
         original_gray = _fallback_grayscale(original)
