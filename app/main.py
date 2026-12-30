@@ -35,7 +35,7 @@ _IMAGE_WORK = anyio.CapacityLimiter(1)
 app = FastAPI(
     title="Image Provenance Inspector",
     description="Inspect image metadata, C2PA Content Credentials, and editing provenance.",
-    version="0.2.2",
+    version="0.2.3",
 )
 
 

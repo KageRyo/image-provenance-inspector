@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 - Compare large photos with less memory
+
+- Use much less memory to compare photos. Two 12-megapixel photos need 387 MB instead of 1,762 MB, with the same result.
+- Keep `/health` and other API requests responsive while an image is processed.
+
 ## 0.2.2 - Report XMP and IPTC with ExifTool
 
 - Report XMP and IPTC data when ExifTool is installed. Before, reports and
